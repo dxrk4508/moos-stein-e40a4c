@@ -354,6 +354,8 @@ const nonProgram = st => { const o = {}; Object.keys(st).filter(k => !k.startsWi
   ok(setLabels.join() === 'w1,s1,s2', 'Brustpresse: Aufwärmen + 2 Sätze (' + setLabels.join() + ')');
   const lastBp = await p.textContent('#last-brustpresse-s1');
   ok(seed['sessions/a-01'] ? lastBp && lastBp !== '–' && lastBp.trim() !== '' : true, 'alte Werte der Brustpresse erscheinen: ' + lastBp);
+  const orderB = await p.evaluate(() => window.__presets.build('gk2').docs['program/w01'].days['gk-2'].ex.filter(e => !e.iso).map(e => e.n).join('|'));
+  ok(orderB === 'Schrägbankdrücken (Kurzhantel)|Enges Rudern|Pendulum Squats|Beinbeuger|Seitheben|Beinstrecker', 'Training B beginnt mit dem Oberkörper: ' + orderB);
   ok(p.__errors.length === 0, 'keine Konsolenfehler ' + p.__errors.join(' // '));
   await p.__ctx.close();
 
