@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Baut aus den Dateien der Website die Artifact-Fassung (Ordner dist-artifact).
-Aufruf: python3 tools/build-artifact.py [Zielordner]
+Aufruf: python3 tools/build-artifact.py [Zielordner] [--single]
+Mit --single entsteht nur eine index.html, in der CSS, Schriften und alle Skripte eingebettet sind.
 Unterschiede zur Website: Datenschicht artifactdb.js statt localdb.js, kein Service Worker, keine
 Manifest-Datei, keine eigene Content-Security-Policy (die setzt der Artifact-Server)."""
 import os, re, shutil, sys
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-out = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, 'dist-artifact')
+args = [a for a in sys.argv[1:] if not a.startswith('--')]
+single = '--single' in sys.argv
+out = os.path.abspath(args[0]) if args else os.path.join(root, 'dist-artifact')
 if os.path.isdir(out):
     shutil.rmtree(out)
 os.makedirs(os.path.join(out, 'fonts'))
@@ -42,6 +45,25 @@ for n in ['app.css', 'app.js', 'presets.js', 'xlsx.js', 'backup.js', 'artifactdb
 for n in os.listdir(os.path.join(root, 'fonts')):
     if n.endswith('.woff2'):
         shutil.copy(os.path.join(root, 'fonts', n), os.path.join(out, 'fonts', n))
+
+if single:
+    import base64
+    h = open(os.path.join(out, 'index.html'), encoding='utf-8').read()
+    css = open(os.path.join(out, 'app.css'), encoding='utf-8').read()
+    def font(m):
+        b = open(os.path.join(out, m.group(1)), 'rb').read()
+        return "url('data:font/woff2;base64," + base64.b64encode(b).decode() + "')"
+    css = re.sub(r"url\('(fonts/[^']+\.woff2)'\)", font, css)
+    assert 'fonts/' not in css and '</style' not in css
+    h = sub(h, '<link rel="stylesheet" href="app.css">', '<style>\n' + css + '\n</style>', 'css')
+    for n in ['version.js', 'artifactdb.js', 'xlsx.js', 'presets.js', 'app.js', 'backup.js', 'boot-artifact.js']:
+        js = open(os.path.join(out, n), encoding='utf-8').read()
+        assert '</script' not in js and '<!--' not in js, n
+        h = sub(h, '<script src="' + n + '"></script>', '<script>\n' + js + '\n</script>', n)
+    assert 'src="' not in h and 'href="app' not in h
+    shutil.rmtree(out)
+    os.makedirs(out)
+    open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(h)
 
 total = 0
 for d, _, fs in os.walk(out):
