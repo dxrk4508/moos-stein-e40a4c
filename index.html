@@ -295,10 +295,12 @@
         <div class="bactions">
           <button class="btn-new" id="bk-export" type="button">Backup speichern</button>
           <button class="btn-sec" id="bk-import" type="button">Backup einspielen</button>
+          <button class="btn-sec" id="bk-copy" type="button" hidden>Als Text kopieren</button>
           <button class="link-btn" id="bk-cancel" type="button" hidden>Abbrechen</button>
         </div>
         <input id="bk-file" type="file" accept=".json,application/json" hidden>
         <p class="hint" id="bk-msg" role="status" style="margin-bottom:0"></p>
+        <textarea id="bk-text" class="bk-text" rows="6" readonly hidden aria-label="Backup als Text"></textarea>
       </div>
     </section>
   </section>

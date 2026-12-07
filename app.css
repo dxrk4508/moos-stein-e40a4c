@@ -424,3 +424,5 @@ select.fin{
 .wpo{display:flex;flex-direction:column;align-items:flex-start;width:100%;min-height:44px;padding:6px 12px;text-align:left;background:none;border:0}
 .wpo small{color:var(--ink-2);font-size:12px}
 .wpf .link-btn{display:block;text-align:left}
+.bk-text{display:block;width:100%;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink);font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+.bk-text[hidden]{display:none}

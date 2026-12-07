@@ -129,6 +129,7 @@
   var SHOW_NUTRI = false, SHOW_GIRTH = false;
   var food = {}, meals = {}, planDoc = null, planChecks = {}, nDate = null, mDelArm = null;
   // Programm (aus der eingelesenen Excel), Auswahl und Zustand
+  var ART = !!window.__TL_ARTIFACT;
   var program = {meta:null, weeks:{}}, progLoaded = false, progMsg = '', progKind = '', presetArm = '', pgDelArm = false, progBusy = false, wpCand = null;
   var selDay = null, planState = {}, skips = {}, wpPick = {};
   var GROUPN = {push:'Push', pull:'Pull', leg:'Legs', weak:'Arms & Weak Points'};
@@ -870,7 +871,7 @@
     var due = addDays(gl[gl.length - 1].date, interval());
     return {due:due, n:dayNum(due) - dayNum(todayStr())};
   }
-  function nextText(nm){
+  function measureText(nm){
     var n = nm.n;
     if (n > 1) return 'Umfang messen in ' + n + ' Tagen (' + fmtDate(nm.due) + ')';
     if (n === 1) return 'Umfang messen morgen (' + fmtDate(nm.due) + ')';
@@ -883,7 +884,7 @@
     if (SHOW_GIRTH && gLoaded && pLoaded) {
       var nm = nextMeasure();
       if (!nm) out.push({due:true, text:'Noch keine Umfänge gemessen. Miss zum Start alle Werte.'});
-      else out.push({due:nm.n <= 3, text:nextText(nm)});
+      else out.push({due:nm.n <= 3, text:measureText(nm)});
     }
     return out;
   }
@@ -1286,7 +1287,7 @@
       el.placeholder = lv != null ? fmt1(lv) : 'cm';
     });
     var nm = nextMeasure();
-    $('#g-next').textContent = nm ? nextText(nm) + '.' : 'Noch keine Messung. Miss zum Start alle Werte, danach alle ' + interval() + ' Tage.';
+    $('#g-next').textContent = nm ? measureText(nm) + '.' : 'Noch keine Messung. Miss zum Start alle Werte, danach alle ' + interval() + ' Tage.';
   }
   function resetGForm(){
     gEdit = null; gDelArm = false;
@@ -1851,6 +1852,7 @@
   var presetRefreshing = false;
   function refreshPreset(){
     if (presetRefreshing || !loaded || !progReady() || !program.meta.preset || !window.__presets || !window.__localdb || runningSession()) return;
+    if (window.__localdb.busy && window.__localdb.busy()) return;
     var cur = window.__presets.list.filter(function(x){ return x.id === program.meta.preset; })[0];
     if (!cur || cur.rev === (program.meta.rev || 1)) return;
     presetRefreshing = true;
@@ -1860,9 +1862,9 @@
       .then(function(){ presetRefreshing = false; renderAll(); });
   }
   async function applyPreset(id){
-    if (progBusy || blockedByRun()) return;
+    if (progBusy || blockedByRun()) return false;
     progBusy = true; presetArm = ''; progMsg = ''; progKind = '';
-    var prev = progSource();
+    var prev = progSource(), ok = false;
     try {
       if (!window.__presets || !window.__localdb) throw Object.assign(new Error('Voreinstellungen sind hier nicht verfügbar.'), {user:true});
       var res = window.__presets.build(id);
@@ -1872,11 +1874,13 @@
       var name = res.docs['program/meta'].title;
       progMsg = 'Programm „' + name + '“ gewählt: ' + res.days + ' Tage, ' + res.exercises + ' Übungen. Du findest es im Reiter Training.'; progKind = 'ok';
       if (view === 'T') notice = 'Programm „' + name + '“ gewählt.';
+      ok = true;
     } catch (e) {
-      progMsg = e && e.user ? e.message : 'Das Programm konnte nicht gespeichert werden. Es wurde nichts geändert. (' + errText(e) + ')'; progKind = 'err';
+      progMsg = e && e.user ? e.message : 'Das Programm konnte nicht gespeichert werden.' + (ART ? '' : ' Es wurde nichts geändert.') + ' (' + errText(e) + ')'; progKind = 'err';
     } finally {
       progBusy = false; renderAll(); showProgMsg();
     }
+    return ok;
   }
   // Auswahl der Voreinstellungen. Gibt es schon ein Programm, kommt vor dem Wechsel eine Rückfrage.
   function presetList(m){
@@ -1920,11 +1924,11 @@
     box.replaceChildren(
       h('div', {class:'bh'}, h('h3', {text:'Programm wählen'})),
       h('div', {class:'bb'},
-        h('p', {class:'hint', style:'margin-top:0', text:'Wähle ein fertiges Programm. Es liegt nur auf diesem Gerät und lässt sich später im Reiter Körper wechseln.'}),
+        h('p', {class:'hint', style:'margin-top:0', text:'Wähle ein fertiges Programm.' + (ART ? '' : ' Es liegt nur auf diesem Gerät.') + ' Du kannst es später im Reiter Körper wechseln.'}),
         presetList(null),
         h('p', {class:'hint sep', text:'Oder lies deine eigene Excel-Datei ein:'}),
         h('div', {class:'bactions'}, h('button', {class:'btn-sec', type:'button', disabled:progBusy ? true : null, onclick:pickFile, text:'Excel-Datei wählen'})),
-        h('p', {class:'hint', text:'Unterstützt werden „Pure Bodybuilding – PPL“ und die Vorlage „Trainingsplan Upper, Lower, Full Body“. Die Datei wird nur auf diesem Gerät gelesen und nirgends hochgeladen.'}),
+        h('p', {class:'hint', text:'Unterstützt werden „Pure Bodybuilding – PPL“ und die Vorlage „Trainingsplan Upper, Lower, Full Body“. ' + (ART ? 'Die Datei wird in dieser Seite gelesen, gespeichert wird nur das Programm.' : 'Die Datei wird nur auf diesem Gerät gelesen und nirgends hochgeladen.')}),
         msgEl()));
   }
   function renderProgCard(){
@@ -1933,8 +1937,8 @@
     var m = progReady() ? program.meta : null, kids = [];
     var nd = m ? m.days.length + (m.days.length === 1 ? ' Tag' : ' Tage') : '';
     kids.push(h('p', {class:'hint', style:'margin-top:0', text: m
-      ? (m.preset ? 'Aktiv: Voreinstellung „' + m.title + '“ (' + nd + ').' : 'Eigene Excel eingelesen am ' + fmtDateFull(todayOf(m.importedAt)) + ': ' + (m.weeks.length > 1 ? m.weeks.length + ' Wochen, ' : '') + nd + '.') + ' Das Programm liegt nur auf diesem Gerät und ist nicht im Backup.'
-      : 'Noch kein Programm gewählt. Das Programm liegt nur auf diesem Gerät und ist nicht im Backup.'}));
+      ? (m.preset ? 'Aktiv: Voreinstellung „' + m.title + '“ (' + nd + ').' : 'Eigene Excel eingelesen am ' + fmtDateFull(todayOf(m.importedAt)) + ': ' + (m.weeks.length > 1 ? m.weeks.length + ' Wochen, ' : '') + nd + '.') + (ART ? '' : ' Das Programm liegt nur auf diesem Gerät.') + (m.preset ? ' Das Backup vermerkt die Voreinstellung.' : ' Eine eingelesene Excel ist nicht im Backup, lies sie bei Bedarf neu ein.')
+      : 'Noch kein Programm gewählt.' + (ART ? '' : ' Das Programm liegt nur auf diesem Gerät.')}));
     kids.push(presetList(m));
     kids.push(h('p', {class:'hint sep', text:'Oder lies deine eigene Excel-Datei ein:'}));
     var acts = [h('button', {class:'btn-sec', type:'button', disabled:progBusy ? true : null, onclick:pickFile, text: m && !m.preset ? 'Neu einlesen' : 'Excel-Datei wählen'})];
@@ -2234,8 +2238,15 @@
 
   renderAll();
 
+  // Schnittstelle fürs Backup: aktives Programm abfragen und eine Voreinstellung setzen
+  window.__tlProgram = {
+    active: function(){ return progReady() ? (program.meta.preset || '') : null; },
+    apply: function(id){ return applyPreset(id); }
+  };
+
   (async function(){
     try { db = (window.claude && window.claude.use) ? await window.claude.use('db') : null; } catch (e) { db = null; }
+    if (db && window.__wrapDb) db = window.__wrapDb(db);   // nur im Artifact: update legt an, __delete__ geht
     if (!db) { setStatus('nodb'); renderAll(); return; }
     renderAll();
     loadTimer = setTimeout(function(){ if (!loaded) setStatus('slow'); }, 10000);
