@@ -325,8 +325,8 @@ const nonProgram = st => { const o = {}; Object.keys(st).filter(k => !k.startsWi
   if (await p.isVisible('#picker button:has-text("Ganzkörper")')) await p.click('#picker button:has-text("Ganzkörper")');
   await p.waitForSelector('#daypick button', { timeout: 5000 });
   const gkDays = await p.$$eval('#daypick button', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
-  ok(gkDays.length === 2 && /Tag 1/.test(gkDays[0]) && /Tag 2/.test(gkDays[1]), 'zwei Tage: ' + gkDays.map(x => x.slice(0, 10)).join(' | '));
-  await p.click('#daypick button:has-text("Tag 1")');
+  ok(gkDays.length === 2 && /Training A/.test(gkDays[0]) && /Training B/.test(gkDays[1]), 'Training A und B: ' + gkDays.map(x => x.slice(0, 10)).join(' | '));
+  await p.click('#daypick button:has-text("Training A")');
   await p.waitForSelector('#custom .xrow');
   const rowsT1 = await p.$$eval('#custom .xrow', els => els.map(e => e.getAttribute('data-s') + ':' + e.querySelector('b').textContent));
   const fixedT1 = rowsT1.filter(r => r.startsWith('y:')).map(r => r.slice(2));

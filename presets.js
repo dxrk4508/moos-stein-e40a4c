@@ -90,17 +90,17 @@
 
   var PRESETS = [
     {
-      id: 'gk2', rev: 1, name: 'Ganzkörper A/B', info: 'Dein Plan: zwei Tage im Wechsel, je 6 feste Übungen mit 2 Sätzen à 8-12 Wdh. Isolationsübungen nimmst du vor dem Training per Häkchen dazu.',
+      id: 'gk2', rev: 2, name: 'Ganzkörper A/B', info: 'Dein Plan: Training A und B im Wechsel, je 6 feste Übungen mit 2 Sätzen à 8-12 Wdh. Isolationsübungen nimmst du vor dem Training per Häkchen dazu.',
       groups: { gk: 'Ganzkörper' },
       days: [
-        { g: 'gk', name: 'Tag 1', focus: 'Beine · Brust · Rücken · Schultern', ex: [
+        { g: 'gk', name: 'Training A', focus: 'Beine · Brust · Rücken · Schultern', ex: [
           G('Beinpresse', 2, '8-12', '2-3 min', { k: 'beinpresse' }),
           G('Brustpresse', 1, '8-12', '2 min', { k: 'brustpresse' }),
           G('Latzug', 1, '8-12', '2 min', { k: 'latzug' }),
           G('Schulterpresse', 1, '8-12', '2 min', { k: 'schulterpresse' }),
           G('Breites Rudern', 1, '8-12', '2 min', { k: 'breites-rudern' }),
           G('Hyperextensions', 1, '8-12', '1-2 min', { k: 'hyperextensions' })].concat(ISO([])) },
-        { g: 'gk', name: 'Tag 2', focus: 'Beine · Brust · Rücken · Schultern', ex: [
+        { g: 'gk', name: 'Training B', focus: 'Beine · Brust · Rücken · Schultern', ex: [
           G('Pendulum Squats', 2, '8-12', '2-3 min', { k: 'pendelsquats' }),
           G('Beinbeuger', 1, '8-12', '2 min', { k: 'bein-beuger' }),
           G('Schrägbankdrücken (Kurzhantel)', 1, '8-12', '2 min', { k: 'schraegbankdruecken-kurzhantel' }),
