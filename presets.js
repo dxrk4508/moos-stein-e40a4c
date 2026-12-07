@@ -50,7 +50,26 @@
     'Wide-Grip Seated Row': ['T-Bar Row', 'Chest-Supported Machine Row', 'Brust raus, Ellbogen weit zur Seite, Schulterblätter am Ende zusammenziehen. Lass 1-3 Wiederholungen in Reserve.'],
     'Close-Grip Seated Row': ['Lat Pullover (Cable)', 'One-Arm Cable Row', 'Ellbogen eng am Körper nach hinten ziehen, unten die Dehnung zulassen. Lass 1-3 Wiederholungen in Reserve.'],
     'Cable Curl': ['Preacher Curl', 'Dumbbell Curl', 'Ellbogen am Körper, ohne Schwung, oben kurz halten.'],
-    'Cable Hammer Curl': ['Cable Reverse Curl', 'Dumbbell Hammer Curl', 'Daumen zeigt nach oben, Ellbogen am Körper. Trainiert Bizeps und Unterarm.']
+    'Cable Hammer Curl': ['Cable Reverse Curl', 'Dumbbell Hammer Curl', 'Daumen zeigt nach oben, Ellbogen am Körper. Trainiert Bizeps und Unterarm.'],
+    // Ganzkörper A/B (deutsche Namen)
+    'Beinpresse': ['Pendulum Squats', 'Hack Squats', 'Füße schulterbreit, Knie zeigen in Richtung der Zehen, unten das Becken nicht abkippen.'],
+    'Brustpresse': ['Schrägbankdrücken (Kurzhantel)', 'Butterfly', 'Schulterblätter zusammen, Gewicht kontrolliert absenken (ca. 2 Sek.).'],
+    'Latzug': ['Latzug eng (Neutralgriff)', 'Klimmzug-Maschine', 'Zur oberen Brust ziehen, Ellbogen nach unten, nicht mit dem Rücken schwingen.'],
+    'Schulterpresse': ['Schulterdrücken (Kurzhantel)', 'Schulterdrücken (Smith Machine)', 'Schulterdrücken an der Maschine. Rücken am Polster lassen, nicht ins Hohlkreuz gehen.'],
+    'Breites Rudern': ['T-Bar Rudern', 'Rudern (Maschine)', 'Breiter Griff, Ellbogen weit zur Seite, Schulterblätter am Ende zusammenziehen.'],
+    'Hyperextensions': ['Beinbeuger', 'Hip Thrusts', 'Rückenstrecker. Rücken gerade halten, aus der Hüfte aufrichten, oben nicht überstrecken.'],
+    'Pendulum Squats': ['Hack Squats', 'Beinpresse', 'So tief, wie es sich gut anfühlt. Fersen bleiben auf der Platte, Knie stabil.'],
+    'Beinbeuger': ['Beinbeuger liegend', 'Hyperextensions', 'Kontrolliert zurückfahren, die Hüfte bleibt am Polster.'],
+    'Schrägbankdrücken (Kurzhantel)': ['Schrägbankdrücken (Maschine)', 'Brustpresse', 'Bank auf etwa 30 Grad, Schulterblätter zusammen, Hanteln kontrolliert bis neben die Brust absenken.'],
+    'Enges Rudern': ['Rudern (Maschine)', 'Einarmiges Rudern (Kurzhantel)', 'Enger Griff, Ellbogen nah am Körper nach hinten ziehen, Schulterblätter am Ende zusammenziehen.'],
+    'Seitheben': ['Seitheben am Kabel', 'Seitheben (Kurzhantel)', 'Seitheben an der Maschine. Leichtes Gewicht, Ellbogen leicht gebeugt, bis auf Schulterhöhe heben.'],
+    'Beinstrecker': ['Pendulum Squats', 'Goblet Squat', 'Oben kurz anspannen, ohne Schwung.'],
+    'Bizeps Curls': ['Bizeps Curls am Kabel', 'Hammer Curls', 'Ohne Schwung, Ellbogen am Körper, oben kurz halten.'],
+    'Trizepsdrücken': ['Trizepsdrücken mit Seil', 'Überkopf-Trizepsdrücken am Kabel', 'Am Kabelzug. Ellbogen am Körper fixieren, unten ganz strecken.'],
+    'Reverse Butterfly': ['Face Pulls', 'Reverse Fly am Kabel', 'Butterfly rückwärts für die hintere Schulter. Griffe nach hinten stellen, Brust am Polster, leichtes Gewicht.'],
+    'Crunches': ['Crunch-Maschine', 'Knieheben hängend', 'Rücken rund machen, die Bewegung kommt aus dem Bauch und nicht aus den Armen.'],
+    'Wadenheben': ['Wadenheben sitzend', 'Wadenheben an der Beinpresse', 'Unten voll dehnen, oben 1 Sek. halten.'],
+    'Hip Thrusts': ['Glute Kickbacks am Kabel', 'Glute-Maschine', 'Oben das Gesäß fest anspannen, Kinn leicht zur Brust.']
   };
 
   // Eintrag: [Übung, Aufwärmsätze, Wiederholungen, Pause, optional {s: Ersatzübungen, h: Hinweis}]
@@ -58,7 +77,38 @@
     ['Hip Thrust (Machine)', 1, '8-12', '2 min'], ['Hip Abduction Machine', 0, '12-15', '1 min'], ['Standing Calf Raise', 1, '12-15', '1-2 min'],
     ['Cable Crunch', 0, '12-15', '1 min']];
 
+  // Ganzkörper A/B: je Tag 6 feste Übungen, Isolation zum Dazunehmen. Alle 2 Arbeitssätze.
+  // k: fester Schlüssel, damit die Werte aus der alten Einheit A/B weiter als "Letztes Mal" erscheinen.
+  function G(n, warm, reps, rest, o) { return [n, warm, reps, rest, Object.assign({ ws: 2 }, o || {})]; }
+  var ISO = function (skip) {
+    return [G('Bizeps Curls', 0, '8-12', '1-2 min', { iso: 1, k: 'bizeps-curls' }), G('Trizepsdrücken', 0, '8-12', '1-2 min', { iso: 1, k: 'trizepsdruecken' }),
+      G('Seitheben', 0, '8-12', '1 min', { iso: 1, k: 'seitheben' }), G('Reverse Butterfly', 0, '8-12', '1 min', { iso: 1, k: 'reverse-butterfly' }),
+      G('Beinstrecker', 0, '8-12', '1-2 min', { iso: 1, k: 'beinstrecker' }), G('Beinbeuger', 0, '8-12', '1-2 min', { iso: 1, k: 'bein-beuger' }),
+      G('Hip Thrusts', 0, '8-12', '1-2 min', { iso: 1, k: 'hip-thrusts' }), G('Crunches', 0, '8-12', '1 min', { iso: 1, k: 'crunches' }),
+      G('Wadenheben', 0, '10-15', '1 min', { iso: 1, k: 'wadenheben' })].filter(function (r) { return skip.indexOf(r[0]) < 0; });
+  };
+
   var PRESETS = [
+    {
+      id: 'gk2', rev: 1, name: 'Ganzkörper A/B', info: 'Dein Plan: zwei Tage im Wechsel, je 6 feste Übungen mit 2 Sätzen à 8-12 Wdh. Isolationsübungen nimmst du vor dem Training per Häkchen dazu.',
+      groups: { gk: 'Ganzkörper' },
+      days: [
+        { g: 'gk', name: 'Tag 1', focus: 'Beine · Brust · Rücken · Schultern', ex: [
+          G('Beinpresse', 2, '8-12', '2-3 min', { k: 'beinpresse' }),
+          G('Brustpresse', 1, '8-12', '2 min', { k: 'brustpresse' }),
+          G('Latzug', 1, '8-12', '2 min', { k: 'latzug' }),
+          G('Schulterpresse', 1, '8-12', '2 min', { k: 'schulterpresse' }),
+          G('Breites Rudern', 1, '8-12', '2 min', { k: 'breites-rudern' }),
+          G('Hyperextensions', 1, '8-12', '1-2 min', { k: 'hyperextensions' })].concat(ISO([])) },
+        { g: 'gk', name: 'Tag 2', focus: 'Beine · Brust · Rücken · Schultern', ex: [
+          G('Pendulum Squats', 2, '8-12', '2-3 min', { k: 'pendelsquats' }),
+          G('Beinbeuger', 1, '8-12', '2 min', { k: 'bein-beuger' }),
+          G('Schrägbankdrücken (Kurzhantel)', 1, '8-12', '2 min', { k: 'schraegbankdruecken-kurzhantel' }),
+          G('Enges Rudern', 1, '8-12', '2 min', { k: 'enges-rudern' }),
+          G('Seitheben', 0, '8-12', '1-2 min', { k: 'seitheben' }),
+          G('Beinstrecker', 1, '8-12', '1-2 min', { k: 'beinstrecker' })].concat(ISO(['Seitheben', 'Beinbeuger', 'Beinstrecker'])) }
+      ]
+    },
     {
       id: 'fullbody', rev: 3, name: 'Full Body', info: 'Zwei Varianten, A und B, im Wechsel. Jedes Mal der ganze Körper. Gut für den Einstieg.',
       groups: { full: 'Full Body' },
@@ -100,7 +150,10 @@
   function exObj(row) {
     var lib = LIB[row[0]] || ['', '', ''], reps = row[2], o = row[4] || {};
     var m = /^(\d+)(?:\s*-\s*(\d+))?/.exec(reps);
-    var ex = { n: row[0], warm: row[1], sets: '3', reps: reps, rest: row[3], note: o.h || lib[2], subs: (o.s || [lib[0], lib[1]]).filter(Boolean) };
+    var ex = { n: row[0], warm: row[1], sets: String(o.ws || 3), reps: reps, rest: row[3], note: o.h || lib[2], subs: (o.s || [lib[0], lib[1]]).filter(Boolean) };
+    if (o.ws) ex.ws = o.ws;
+    if (o.iso) ex.iso = 1;
+    if (o.k) ex.key = o.k;
     if (m) ex.hi = +(m[2] || m[1]);
     if (/sek/i.test(reps)) ex.time = 1;
     return ex;

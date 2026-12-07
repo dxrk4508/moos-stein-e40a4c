@@ -153,7 +153,7 @@ const nonProgram = st => { const o = {}; Object.keys(st).filter(k => !k.startsWi
   ok((await p.textContent('#cnt-H')).indexOf(String(seedSessions)) === 0 || seedSessions === 0, 'Vergangene zeigt ' + seedSessions + ' Einheiten (' + (await p.textContent('#cnt-H')) + ')');
   ok(await p.isVisible('#progbox'), 'ohne Programm erscheint die Programmauswahl');
   const names = await p.$$eval('#progbox .preset b', els => els.map(e => e.textContent));
-  ok(names.join('|') === 'Full Body|Upper / Lower|Push / Pull / Legs', 'Voreinstellungen: ' + names.join(', '));
+  ok(names.join('|') === 'Ganzkörper A/B|Full Body|Upper / Lower|Push / Pull / Legs', 'Voreinstellungen: ' + names.join(', '));
 
   console.log('\n[2] Programm PPL im Artifact wählen');
   await p.click('#progbox .preset:has-text("Push / Pull / Legs")');
@@ -318,8 +318,47 @@ const nonProgram = st => { const o = {}; Object.keys(st).filter(k => !k.startsWi
   ok(p.__errors.length === 0, 'keine Konsolenfehler ' + p.__errors.join(' // '));
   await p.__ctx.close();
 
+  console.log('\n[12] Ganzkörper A/B: 6 feste Übungen, Isolation abgewählt, 2 Sätze, alte Werte');
+  p = await newArtifactPage(browser, art.url, seed);
+  await p.click('#progbox .preset:has-text("Ganzkörper A/B")');
+  await p.waitForFunction(() => window.__tlProgram.active() === 'gk2', null, { timeout: 5000 });
+  if (await p.isVisible('#picker button:has-text("Ganzkörper")')) await p.click('#picker button:has-text("Ganzkörper")');
+  await p.waitForSelector('#daypick button', { timeout: 5000 });
+  const gkDays = await p.$$eval('#daypick button', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+  ok(gkDays.length === 2 && /Tag 1/.test(gkDays[0]) && /Tag 2/.test(gkDays[1]), 'zwei Tage: ' + gkDays.map(x => x.slice(0, 10)).join(' | '));
+  await p.click('#daypick button:has-text("Tag 1")');
+  await p.waitForSelector('#custom .xrow');
+  const rowsT1 = await p.$$eval('#custom .xrow', els => els.map(e => e.getAttribute('data-s') + ':' + e.querySelector('b').textContent));
+  const fixedT1 = rowsT1.filter(r => r.startsWith('y:')).map(r => r.slice(2));
+  ok(fixedT1.join('|') === 'Beinpresse|Brustpresse|Latzug|Schulterpresse|Breites Rudern|Hyperextensions', 'Tag 1 fest: ' + fixedT1.join(', '));
+  ok(rowsT1.filter(r => r.startsWith('u:')).length === 9, 'Tag 1: 9 Isolationsübungen abgewählt');
+  ok(await p.isVisible('#custom .xhead'), 'Überschrift für Isolation sichtbar');
+  ok((await p.textContent('#custom .xrow:has-text("Beinpresse") small')).indexOf('2 × 8-12') === 0, 'Liste zeigt 2 × 8-12');
+  ok(/^6 Übungen im Plan/.test(await p.textContent('#custom .xcount')), 'Zähler: ' + await p.textContent('#custom .xcount'));
+  if (process.env.SHOTS) { await p.evaluate(() => document.querySelector('#custom').scrollIntoView()); await p.screenshot({ path: process.env.SHOTS + '/gk-auswahl.png', fullPage: false }); }
+  await p.click('#custom .xrow:has-text("Bizeps Curls") .xb >> nth=0');
+  await p.waitForFunction(() => window.__mock.store['plan/skip'] && window.__mock.store['plan/skip']['gk-1'] && window.__mock.store['plan/skip']['gk-1']['bizeps-curls'] === 0, null, { timeout: 3000 });
+  ok(true, 'Bizeps Curls per Häkchen dazugenommen (gespeichert als 0)');
+  ok(/^7 Übungen im Plan/.test(await p.textContent('#custom .xcount')), 'Zähler jetzt 7');
+  await p.click('#custom .xrow:has-text("Latzug") .xb >> nth=1');
+  await p.waitForTimeout(300);
+  ok(await p.evaluate(() => window.__mock.store['plan/skip']['gk-1']['latzug']) === 1, 'feste Übung lässt sich weiterhin auslassen');
+  await p.click('#custom .xrow:has-text("Latzug") .xb >> nth=0');
+  await p.waitForTimeout(300);
+  await p.click('#new');
+  await p.waitForSelector('#cards input', { timeout: 5000 });
+  const sid = await p.evaluate(() => Object.keys(window.__mock.store).filter(k => k.startsWith('sessions/') && window.__mock.store[k].prog && window.__mock.store[k].prog.d === 'gk-1')[0]);
+  const ses = await p.evaluate(id => window.__mock.store[id], sid);
+  ok(ses && ses.slots.length === 7 && ses.slots.every(x => x.ws === 2), 'Einheit mit 7 Übungen, alle mit 2 Arbeitssätzen');
+  const setLabels = await p.$$eval('#cards [id^="last-brustpresse-"]', els => els.map(e => e.id.replace('last-brustpresse-', '')));
+  ok(setLabels.join() === 'w1,s1,s2', 'Brustpresse: Aufwärmen + 2 Sätze (' + setLabels.join() + ')');
+  const lastBp = await p.textContent('#last-brustpresse-s1');
+  ok(seed['sessions/a-01'] ? lastBp && lastBp !== '–' && lastBp.trim() !== '' : true, 'alte Werte der Brustpresse erscheinen: ' + lastBp);
+  ok(p.__errors.length === 0, 'keine Konsolenfehler ' + p.__errors.join(' // '));
+  await p.__ctx.close();
+
   if (process.env.XLSX && fs.existsSync(process.env.XLSX)) {
-    console.log('\n[12] Excel einlesen im Artifact');
+    console.log('\n[13] Excel einlesen im Artifact');
     p = await newArtifactPage(browser, art.url, seed);
     await p.setInputFiles('#prog-file', process.env.XLSX, { force: true }).catch(() => {});
     await p.waitForFunction(() => window.__tlProgram.active() !== null, null, { timeout: 15000 });

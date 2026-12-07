@@ -162,6 +162,19 @@
     for (var i = 0; i < d.length; i++) if (d[i].id === id) return d[i];
     return null;
   }
+  // Schlüssel einer Übung: ein Programm kann einen festen Schlüssel vorgeben (key), damit alte Werte wieder auftauchen
+  var keyCache = {ref:null, map:{}};
+  function keyOf(n){
+    if (keyCache.ref !== program.weeks) {
+      var map = {};
+      Object.keys(program.weeks || {}).forEach(function(w){
+        var days = (program.weeks[w] && program.weeks[w].days) || {};
+        Object.keys(days).forEach(function(d){ (days[d].ex || []).forEach(function(r){ if (r && r.key && r.n && /^[a-z0-9-]{1,70}$/.test(r.key)) map[r.n] = r.key; }); });
+      });
+      keyCache = {ref:program.weeks, map:map};
+    }
+    return Object.prototype.hasOwnProperty.call(keyCache.map, n) ? keyCache.map[n] : slug(n);
+  }
   function dayRaw(w, d){ var wk = program.weeks[w]; return wk && wk.days && wk.days[d] && Array.isArray(wk.days[d].ex) ? wk.days[d].ex : []; }
   function multiWeek(){ return progReady() && program.meta.weeks.length > 1; }
   // Gruppen des Programms: bekannte (Push, Pull, Legs, Weak Points) zuerst in fester Reihenfolge, dann die übrigen
@@ -183,7 +196,7 @@
     for (var i = 0; i < bl.length; i++) if ((bl[i].weeks || []).indexOf(w) >= 0) return i + 1;
     return 0;
   }
-  function isSkipped(d, k){ return !!(skips[d] && skips[d][k]); }
+  function isSkipped(d, k, iso){ var v = skips[d] ? skips[d][k] : undefined; return iso ? v !== 0 : !!v; }
   function uniqKey(k, used){ var b = k, n = 2; while (used[k]) k = b + '-' + (n++); used[k] = 1; return k; }
   // Übung für die Anzeige aus den Programmdaten bauen
   function mkEx(raw, key, name, extra){
@@ -191,7 +204,7 @@
     return Object.assign({
       k:key, n:name, warm: raw.warm != null ? raw.warm : 1, opt:false, rep: raw.reps || '', hi: raw.hi || null, pause: raw.rest || '',
       time: !!raw.time, tech: raw.tech || '', erpe: raw.erpe || '', lrpe: raw.lrpe || '', note: raw.note || '',
-      subs: raw.subs || [], ps: raw.sets || '', wp: raw.wp || 0, orig: raw.n || name
+      subs: raw.subs || [], ps: raw.sets || '', wp: raw.wp || 0, orig: raw.n || name, ws: raw.ws || 0, iso: !!raw.iso
     }, extra || {});
   }
   // Vorschau: alle Übungen des Tages, ohne die ausgelassenen und mit gewählten Weakpoint-Übungen
@@ -200,11 +213,11 @@
     raws.forEach(function(raw, i){
       if (raw.wp) {
         var nm = wpPick[raw.wp];
-        if (nm) out.push(mkEx(raw, uniqKey(slug(nm), used), nm, {i:i, orig:nm}));
+        if (nm) out.push(mkEx(raw, uniqKey(keyOf(nm), used), nm, {i:i, orig:nm}));
         return;
       }
-      var k0 = slug(raw.n);
-      if (isSkipped(d, k0)) return;
+      var k0 = keyOf(raw.n);
+      if (isSkipped(d, k0, raw.iso)) return;
       out.push(mkEx(raw, uniqKey(k0, used), raw.n, {i:i}));
     });
     return out;
@@ -212,6 +225,7 @@
   function slotEx(s, sl, si){
     var raw = s.prog ? (dayRaw(s.prog.w, s.prog.d)[sl.i] || null) : null;
     var ex = mkEx(raw, sl.k, sl.n, {i:sl.i, s:sl.s || 0, si:si});
+    if (sl.ws) ex.ws = sl.ws;
     if (!raw) { ex.warm = sl.w != null ? sl.w : 1; ex.orig = sl.n; }
     else if (raw.wp) ex.orig = sl.n;
     return ex;
@@ -236,9 +250,12 @@
     var w = Math.min(3, ex.warm | 0);
     if (w >= 2) { for (var wi = 1; wi <= w; wi++) out.push({k:'w' + wi, label:'Aufwärmen ' + wi, warm:true}); }
     else if (w === 1) out.push({k:'w1',label:ex.opt ? 'Aufwärmen (optional)' : 'Aufwärmen',warm:true});
-    out.push({k:'s1',label:'Satz 1'},{k:'s2',label:'Satz 2'},{k:'s3',label:'Satz 3'});
+    for (var si = 1; si <= workSets(ex); si++) out.push({k:'s' + si, label:'Satz ' + si});
     return out;
   }
+  // Arbeitssätze: 3, außer ein Programm legt 1 bis 5 fest (ws)
+  function workSets(ex){ var n = ex && +ex.ws; return n >= 1 && n <= 5 ? n : 3; }
+  function workKeys(ex){ var o = []; for (var i = 1; i <= workSets(ex); i++) o.push('s' + i); return o; }
   function pad(n){ return String(n).padStart(2,'0'); }
   function todayStr(){ var d = new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
   function dayNum(s){ var p = s.split('-').map(Number); return Math.round(Date.UTC(p[0], p[1]-1, p[2]) / 86400000); }
@@ -438,7 +455,7 @@
     if (ex.tech) lines.push(['Technik im letzten Satz', ex.tech]);
     if (ex.note) lines.push(['Hinweis', ex.note]);
     if (withSubs && ex.subs && ex.subs.length) ex.subs.forEach(function(n, i){ lines.push(['Substitution ' + (i + 1), n]); });
-    if (ex.ps && ex.ps !== '3') lines.push(['Im Programm', ex.ps + ' Arbeitssätze, hier immer 3']);
+    if (ex.ps && ex.ps !== '3' && !ex.ws) lines.push(['Im Programm', ex.ps + ' Arbeitssätze, hier immer 3']);
     if (!lines.length) return null;
     return h('details', {class:'xinfo'}, h('summary', {text:'Infos'}),
       lines.map(function(l){ return h('p', {}, h('b', {text:l[0] + ': '}), l[1]); }));
@@ -453,7 +470,7 @@
   }
   function head(ex, idx, swap, withSubs){
     var tags = [];
-    if (ex.rep) tags.push(h('span', {class:'tag', text:'3 × ' + ex.rep}));
+    if (ex.rep) tags.push(h('span', {class:'tag', text:workSets(ex) + ' × ' + ex.rep}));
     if (ex.pause) tags.push(h('span', {class:'tag', text:'Pause ' + ex.pause}));
     if (ex.erpe || ex.lrpe) tags.push(h('span', {class:'tag', text:'RPE ' + (ex.erpe || '–') + ' → ' + (ex.lrpe || '–')}));
     return [
@@ -482,7 +499,7 @@
     var used = {};
     if (s && s.slots) s.slots.forEach(function(x, i){ if (i !== ex.si) used[x.k] = 1; });
     box.append(h('ul', {class:'subs'}, opts.map(function(o){
-      var cur = o.s === (ex.s || 0), clash = !cur && used[slug(o.n)];
+      var cur = o.s === (ex.s || 0), clash = !cur && used[keyOf(o.n)];
       return h('li', {}, h('button', {class:'sopt', type:'button', 'aria-pressed':String(cur),
           disabled: (!cur && (locked || clash)) ? true : null, onclick:function(){ if (!cur) setSlotName(c.id, ex.si, o.n, o.s); }},
         h('span', {class:'sl', text:o.label}), h('span', {class:'sn', text:o.n})));
@@ -600,7 +617,7 @@
       if (note) note.placeholder = c.mode === 'view' ? '' : ((prev && getVal(prev, ex.k, '', 'note')) || 'Notiz, z. B. Sitzeinstellung');
       var up = document.getElementById('up-'+ex.k);
       if (up) {
-        var done = (c.mode === 'run' || preview) && prev && ex.hi && ['s1','s2','s3'].every(function(k){
+        var done = (c.mode === 'run' || preview) && prev && ex.hi && workKeys(ex).every(function(k){
           var v = getVal(prev, ex.k, k, ex.time ? 'sec' : 'reps');
           return v != null && v >= ex.hi;
         });
@@ -608,8 +625,8 @@
         up.replaceChildren();
         if (done) {
           up.append(h('b', {text:'Steigern: '}), document.createTextNode(
-            ex.time ? 'Letztes Mal 3 Sätze mit ' + ex.hi + ' Sek. geschafft. Heute etwas länger halten.'
-                    : 'Letztes Mal alle 3 Sätze mit ' + ex.hi + ' Wdh. geschafft. Heute eine Gewichtsstufe höher probieren.'));
+            ex.time ? 'Letztes Mal ' + workSets(ex) + ' Sätze mit ' + ex.hi + ' Sek. geschafft. Heute etwas länger halten.'
+                    : 'Letztes Mal alle ' + workSets(ex) + ' Sätze mit ' + ex.hi + ' Wdh. geschafft. Heute eine Gewichtsstufe höher probieren.'));
         }
       }
     });
@@ -625,7 +642,7 @@
   }
   function rawMeta(raw){
     var t = [];
-    if (raw.reps) t.push('3 × ' + raw.reps);
+    if (raw.reps) t.push(workSets(raw) + ' × ' + raw.reps);
     if (raw.rest) t.push('Pause ' + raw.rest);
     return t.join(' · ');
   }
@@ -686,16 +703,16 @@
   }
 
   // Vor dem Start: Übung für diesen Tag auslassen oder wieder aufnehmen (bleibt gespeichert)
-  async function setSkip(day, key, skip){
-    var local = Object.assign({}, skips);
+  async function setSkip(day, key, skip, iso){
+    var local = Object.assign({}, skips), val = iso ? (skip ? null : 0) : (skip ? 1 : null);
     local[day] = Object.assign({}, local[day] || {});
-    if (skip) local[day][key] = 1; else delete local[day][key];
+    if (val === null) delete local[day][key]; else local[day][key] = val;
     skips = local;
     renderAll();
     if (!db) return;
     setStatus('saving');
     try {
-      var patch = {}; patch[day] = {}; patch[day][key] = skip ? 1 : {__delete__:true};
+      var patch = {}; patch[day] = {}; patch[day][key] = val === null ? {__delete__:true} : val;
       await db.doc('plan/skip').update(patch);
       setStatus('saved');
     } catch (e) { setStatus('error'); }
@@ -715,7 +732,7 @@
     await flush(cid);
     var s = sessions[cid];
     if (!s || !Array.isArray(s.slots) || !s.slots[si]) return;
-    var sl = s.slots[si], k = slug(name);
+    var sl = s.slots[si], k = keyOf(name);
     if (k === sl.k && (sl.s || 0) === sNum) { renderAll(); return; }
     if (hasData(s, sl.k)) { renderAll(); return; }
     if (s.slots.some(function(x, i){ return i !== si && x.k === k; })) { renderAll(); return; }
@@ -730,9 +747,9 @@
     if (!s || !Array.isArray(s.slots)) return;
     var slots = s.slots.slice();
     if (on) {
-      var k = slug(name);
+      var k = keyOf(name);
       if (slots.some(function(x){ return x.i === i || x.k === k; })) { renderAll(); return; }
-      slots.push({k:k, n:name, i:i, s:0, w:raw.warm != null ? raw.warm : 1});
+      slots.push(Object.assign({k:k, n:name, i:i, s:0, w:raw.warm != null ? raw.warm : 1}, raw.ws ? {ws:raw.ws} : {}));
       slots.sort(function(a, b){ return a.i - b.i; });
     } else {
       var idx = slots.findIndex(function(x){ return x.i === i; });
@@ -756,7 +773,7 @@
     var wk = pv ? curWeek() : s.prog.w, dayId = pv ? selDay : s.prog.d, dm = dayMeta(dayId);
     var raws = dayRaw(wk, dayId), cur = exList(c), chosen = {};
     cur.forEach(function(e){ chosen[e.i] = e; });
-    var rows = h('ul', {class:'xsel'}, raws.map(function(raw, i){
+    var rows = h('ul', {class:'xsel'}, [].concat.apply([], raws.map(function(raw, i){
       if (raw.wp) {
         var label = 'Weakpoint-Übung ' + raw.wp + (raw.wp > 1 ? ' (optional)' : '');
         var nm = pv ? wpPick[raw.wp] : (chosen[i] ? chosen[i].n : '');
@@ -777,14 +794,17 @@
             else setSlotInclude(c.id, i, raw, nm, false);
           }));
       }
-      var inc = pv ? !isSkipped(dayId, slug(raw.n)) : !!chosen[i];
+      var inc = pv ? !isSkipped(dayId, keyOf(raw.n), raw.iso) : !!chosen[i];
       var locked = !pv && inc && s && hasData(s, chosen[i].k);
       var shown = !pv && chosen[i] ? chosen[i].n : raw.n;
-      return h('li', {class:'xrow', 'data-s':inc ? 'y' : 'n'},
+      var row = h('li', {class:'xrow', 'data-s':inc ? 'y' : (raw.iso ? 'u' : 'n')},
         h('span', {class:'xn'}, h('b', {text:shown}), h('small', {text: locked ? 'hat schon Werte' : rawMeta(raw)})),
-        xbtn('y', inc, raw.n + ': mit in den Plan', false, function(){ pv ? setSkip(dayId, slug(raw.n), false) : setSlotInclude(c.id, i, raw, raw.n, true); }),
-        xbtn('n', !inc, raw.n + ': auslassen', !!locked, function(){ pv ? setSkip(dayId, slug(raw.n), true) : setSlotInclude(c.id, i, raw, raw.n, false); }));
-    }));
+        xbtn('y', inc, raw.n + ': mit in den Plan', false, function(){ pv ? setSkip(dayId, keyOf(raw.n), false, raw.iso) : setSlotInclude(c.id, i, raw, raw.n, true); }),
+        xbtn('n', !inc, raw.n + ': auslassen', !!locked, function(){ pv ? setSkip(dayId, keyOf(raw.n), true, raw.iso) : setSlotInclude(c.id, i, raw, raw.n, false); }));
+      // Überschrift vor der ersten Isolationsübung
+      if (raw.iso && !(i > 0 && raws[i - 1].iso)) return [h('li', {class:'xhead', text:'Isolation, nach Lust und Zeit'}), row];
+      return row;
+    })));
     var oneWeek = pv ? !multiWeek() : !!(s && s.prog && s.prog.one);
     var n = cur.length, title = (dm ? dm.name : '') + (oneWeek ? '' : ' · Woche ' + wk);
     var kids = pv ? [
@@ -792,7 +812,7 @@
       dm && dm.focus ? h('p', {class:'hint', text:dm.focus}) : null,
       h('p', {class:'hint', text:'Grünes Häkchen: kommt mit in den Plan. Rotes Kreuz: wird ausgelassen. Deine Auswahl bleibt gespeichert.'}),
       rows,
-      h('p', {class:'xcount', text: n ? n + ' von ' + raws.length + ' Übungen im Plan' : 'Noch keine Übung im Plan'})
+      h('p', {class:'xcount', text: n ? n + ' Übungen im Plan' + (raws.some(function(r){ return r.iso; }) ? '' : ' (von ' + raws.length + ')') : 'Noch keine Übung im Plan'})
     ] : [det('custom-' + c.mode, false, 'Übungen dieser Einheit ändern (' + n + ')',
         h('p', {class:'hint', text:'Häkchen: dabei. Kreuz: auslassen. Übungen mit eingetragenen Werten lassen sich nicht auslassen. Ersatzübungen wählst du über „Übung ändern“ bei der Übung.'}), rows)];
     box.append.apply(box, kids.filter(Boolean));
@@ -2098,7 +2118,7 @@
     var n = (same.length ? Math.max.apply(null, same.map(function(s){ return s.n || 0; })) : 0) + 1;
     var id = plan.toLowerCase() + '-' + pad(n);
     var now = Date.now();
-    var slots = list.map(function(ex){ return {k:ex.k, n:ex.n, i:ex.i, s:0, w:ex.warm}; });
+    var slots = list.map(function(ex){ return Object.assign({k:ex.k, n:ex.n, i:ex.i, s:0, w:ex.warm}, ex.ws ? {ws:ex.ws} : {}); });
     var data = {plan:plan, n:n, date:todayStr(), ts:now, startedAt:now, status:'running', entries:{}, edited:now,
       prog:multiWeek() ? {w:w, d:selDay} : {w:w, d:selDay, one:1}, dname:dm.name, slots:slots, exs:slots.map(function(x){ return x.k; })};
     if (dm.focus) data.dfocus = dm.focus;
