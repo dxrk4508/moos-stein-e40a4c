@@ -352,6 +352,28 @@ const nonProgram = st => { const o = {}; Object.keys(st).filter(k => !k.startsWi
   ok(ses && ses.slots.length === 7 && ses.slots.every(x => x.ws === 2), 'Einheit mit 7 Übungen, alle mit 2 Arbeitssätzen');
   const setLabels = await p.$$eval('#cards [id^="last-brustpresse-"]', els => els.map(e => e.id.replace('last-brustpresse-', '')));
   ok(setLabels.join() === 'w1,s1,s2', 'Brustpresse: Aufwärmen + 2 Sätze (' + setLabels.join() + ')');
+  // Zusatzsatz
+  const bpCard = '#cards section:has(#h-brustpresse)';
+  await p.click(bpCard + ' .xadd');
+  await p.waitForFunction(id => { const s = window.__mock.store[id]; return s.slots.find(x => x.k === 'brustpresse').x === 1; }, sid, { timeout: 3000 });
+  await p.waitForSelector('#last-brustpresse-s3', { state: 'attached' });
+  let lbl = await p.$$eval('#cards [id^="last-brustpresse-"]', els => els.map(e => e.id.replace('last-brustpresse-', '')));
+  ok(lbl.join() === 'w1,s1,s2,s3', 'nach „Satz hinzufügen“: ' + lbl.join());
+  ok(await p.isVisible(bpCard + ' .xdel'), 'leerer Zusatzsatz lässt sich entfernen');
+  const in3 = await p.$(bpCard + ' input[data-set="s3"][data-f="kg"]');
+  await in3.fill('20'); await p.keyboard.press('Tab');
+  await p.waitForFunction(id => { const s = window.__mock.store[id]; return s.entries && s.entries.brustpresse && s.entries.brustpresse.s3 && s.entries.brustpresse.s3.kg === 20; }, sid, { timeout: 4000 });
+  ok(true, 'Wert im Zusatzsatz gespeichert');
+  await p.waitForTimeout(300);
+  ok(!(await p.isVisible(bpCard + ' .xdel')), 'Zusatzsatz mit Wert lässt sich nicht entfernen');
+  await p.click(bpCard + ' .xadd');
+  await p.waitForSelector('#last-brustpresse-s4', { state: 'attached' });
+  await p.click(bpCard + ' .xdel');
+  await p.waitForFunction(id => window.__mock.store[id].slots.find(x => x.k === 'brustpresse').x === 1, sid, { timeout: 3000 });
+  lbl = await p.$$eval('#cards [id^="last-brustpresse-"]', els => els.map(e => e.id.replace('last-brustpresse-', '')));
+  ok(lbl.join() === 'w1,s1,s2,s3', 'leerer Satz 4 wieder entfernt, Satz 3 mit Wert bleibt');
+  ok(await p.evaluate(() => window.__mock.violations.length) === 0, 'keine gleichzeitigen Schreibvorgänge');
+  if (process.env.SHOTS) { await p.evaluate(() => document.querySelector('#h-brustpresse').scrollIntoView()); await p.screenshot({ path: process.env.SHOTS + '/zusatzsatz.png' }); }
   const lastBp = await p.textContent('#last-brustpresse-s1');
   ok(seed['sessions/a-01'] ? lastBp && lastBp !== '–' && lastBp.trim() !== '' : true, 'alte Werte der Brustpresse erscheinen: ' + lastBp);
   const orderB = await p.evaluate(() => window.__presets.build('gk2').docs['program/w01'].days['gk-2'].ex.filter(e => !e.iso).map(e => e.n).join('|'));

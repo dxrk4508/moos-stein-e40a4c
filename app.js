@@ -226,6 +226,7 @@
     var raw = s.prog ? (dayRaw(s.prog.w, s.prog.d)[sl.i] || null) : null;
     var ex = mkEx(raw, sl.k, sl.n, {i:sl.i, s:sl.s || 0, si:si});
     if (sl.ws) ex.ws = sl.ws;
+    if (sl.x) ex.xs = Math.min(MAXX, sl.x | 0);
     if (!raw) { ex.warm = sl.w != null ? sl.w : 1; ex.orig = sl.n; }
     else if (raw.wp) ex.orig = sl.n;
     return ex;
@@ -251,8 +252,10 @@
     if (w >= 2) { for (var wi = 1; wi <= w; wi++) out.push({k:'w' + wi, label:'Aufwärmen ' + wi, warm:true}); }
     else if (w === 1) out.push({k:'w1',label:ex.opt ? 'Aufwärmen (optional)' : 'Aufwärmen',warm:true});
     for (var si = 1; si <= workSets(ex); si++) out.push({k:'s' + si, label:'Satz ' + si});
+    for (var xi = 1; xi <= Math.min(MAXX, ex.xs | 0); xi++) { var n = workSets(ex) + xi; out.push({k:'s' + n, label:'Satz ' + n, extra:true}); }
     return out;
   }
+  var MAXX = 4;   // höchstens so viele Zusatzsätze pro Übung
   // Arbeitssätze: 3, außer ein Programm legt 1 bis 5 fest (ws)
   function workSets(ex){ var n = ex && +ex.ws; return n >= 1 && n <= 5 ? n : 3; }
   function workKeys(ex){ var o = []; for (var i = 1; i <= workSets(ex); i++) o.push('s' + i); return o; }
@@ -422,6 +425,8 @@
     var i = e.target, c = ctx();
     if (!c.id || !db || (c.mode !== 'run' && c.mode !== 'edit')) return;
     var ex = i.dataset.ex, set = i.dataset.set, f = i.dataset.f, val;
+    var xd = document.getElementById('xdel-' + ex);
+    if (xd && i.value.trim()) xd.hidden = true;   // Satz mit Eingabe nicht mehr entfernbar
     if (f === 'note') val = i.value;
     else {
       val = parseNum(i.value);
@@ -526,12 +531,57 @@
         h('span'),
         h('span', {text: ex.time ? 'Sek.' : 'Wdh.'})),
       rows,
+      extraBtns(ex, cmode),
       h('div', {class:'note-row'},
         h('input', {
           type:'text', maxlength:'200', id:'i-'+ex.k+'-note', 'data-ex':ex.k, 'data-set':'', 'data-f':'note',
           placeholder:'Notiz, z. B. Sitzeinstellung', 'aria-label': ex.n + ', Notiz',
           readonly: ro, oninput:onInput, onchange:onChange
         })));
+  }
+  // Zusatzsatz hinzufügen oder (wenn leer) wieder entfernen, nur in Einheiten mit Programm-Slots
+  function extraBtns(ex, cmode){
+    if ((cmode !== 'run' && cmode !== 'edit') || ex.si == null) return null;
+    var c = ctx(), s = c.id ? sessions[c.id] : null;
+    if (!s || !Array.isArray(s.slots)) return null;
+    var xs = Math.min(MAXX, ex.xs | 0);
+    return h('div', {class:'xsets'},
+      xs < MAXX ? h('button', {class:'btn-sec xadd', type:'button', 'aria-label':ex.n + ': Satz hinzufügen', onclick:function(){ setExtra(c.id, ex.si, xs + 1); }, text:'+ Satz hinzufügen'}) : null,
+      xs > 0 ? h('button', {class:'link-btn xdel', id:'xdel-' + ex.k, type:'button', hidden:!extraEmpty(s, ex), 'aria-label':ex.n + ': letzten Zusatzsatz entfernen', onclick:function(){ setExtra(c.id, ex.si, xs - 1); }, text:'Zusatzsatz entfernen'}) : null);
+  }
+  // Ist der letzte Zusatzsatz leer (gespeichert und im Eingabefeld)?
+  function extraEmpty(s, ex){
+    var xs = Math.min(MAXX, ex.xs | 0);
+    if (!xs) return false;
+    var k = 's' + (workSets(ex) + xs);
+    if (['kg', 'reps', 'sec'].some(function(f){ return getVal(s, ex.k, k, f) != null; })) return false;
+    var typed = false;
+    document.querySelectorAll('#cards input[data-ex="' + ex.k + '"][data-set="' + k + '"]').forEach(function(i){ if (i.value.trim()) typed = true; });
+    return !typed;
+  }
+  async function setExtra(cid, si, n){
+    if (!db || !cid) return;
+    await flush(cid);
+    var s = sessions[cid];
+    if (!s || !Array.isArray(s.slots) || !s.slots[si]) return;
+    n = Math.max(0, Math.min(MAXX, n | 0));
+    var cur = s.slots[si].x | 0;
+    if (n === cur) return;
+    if (n < cur) {   // nur einen leeren Zusatzsatz entfernen
+      var ex = slotEx(s, s.slots[si], si), k = 's' + (workSets(ex) + cur);
+      if (['kg', 'reps', 'sec'].some(function(f){ return getVal(s, ex.k, k, f) != null; })) { renderAll(); return; }
+    }
+    var slots = s.slots.map(function(x, i){
+      if (i !== si) return x;
+      var o = Object.assign({}, x);
+      if (n) o.x = n; else delete o.x;
+      return o;
+    });
+    await saveSlots(cid, slots);
+    var b = document.querySelector('#cards section:nth-of-type(' + (si + 1) + ') .xadd');
+    var inps = document.querySelectorAll('#cards section:nth-of-type(' + (si + 1) + ') .row.work input[data-f="kg"]');
+    if (n > cur && inps.length) inps[inps.length - 1].focus({preventScroll:false});
+    else if (b) b.focus();
   }
   function metaCard(cmode){
     var ro = cmode === 'view';
@@ -576,7 +626,7 @@
     renderedKey = cardKey(c);
   }
   function cardKey(c){
-    var ex = c.plan && PLANS[c.plan] && c.mode !== 'list' && c.mode !== 'body' && c.mode !== 'nutri' ? exList(c).map(function(e){ return e.k; }).join(',') : '';
+    var ex = c.plan && PLANS[c.plan] && c.mode !== 'list' && c.mode !== 'body' && c.mode !== 'nutri' ? exList(c).map(function(e){ return e.k + (e.xs ? ':' + e.xs : ''); }).join(',') : '';
     var pk = c.mode === 'preview' ? curWeek() + selDay : '';
     return view + '|' + c.mode + '|' + (c.id || '') + '|' + (c.plan || '') + '|' + ex + '|' + pk + '|' + Object.keys(program.weeks).length;
   }
@@ -613,6 +663,8 @@
         var el = document.getElementById('last-'+ex.k+'-'+s.k);
         if (el) el.textContent = lastText(prev, ex, s.k, preview) || (preview ? '–' : '');
       });
+      var xdel = document.getElementById('xdel-' + ex.k);
+      if (xdel) xdel.hidden = !extraEmpty(c.id ? sessions[c.id] : null, ex);
       var note = document.getElementById('i-'+ex.k+'-note');
       if (note) note.placeholder = c.mode === 'view' ? '' : ((prev && getVal(prev, ex.k, '', 'note')) || 'Notiz, z. B. Sitzeinstellung');
       var up = document.getElementById('up-'+ex.k);
