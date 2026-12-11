@@ -39,8 +39,10 @@ function synthSeed() {
 function loadSeed() {
   if (process.env.SEED && fs.existsSync(process.env.SEED)) {
     const d = JSON.parse(fs.readFileSync(process.env.SEED, 'utf8'));
-    console.log('Seed: echte Daten (' + Object.keys(d.docs).length + ' Dokumente)');
-    return d.docs;
+    // Diese Suite prüft die Programmauswahl: ein schon gewähltes Programm aus den Daten nehmen
+    const docs = Object.fromEntries(Object.entries(d.docs).filter(([k]) => !k.startsWith('program/') && k !== 'plan/skip'));
+    console.log('Seed: echte Daten (' + Object.keys(docs).length + ' Dokumente)');
+    return docs;
   }
   return synthSeed();
 }
@@ -347,7 +349,7 @@ const nonProgram = st => { const o = {}; Object.keys(st).filter(k => !k.startsWi
   await p.waitForTimeout(300);
   await p.click('#new');
   await p.waitForSelector('#cards input', { timeout: 5000 });
-  const sid = await p.evaluate(() => Object.keys(window.__mock.store).filter(k => k.startsWith('sessions/') && window.__mock.store[k].prog && window.__mock.store[k].prog.d === 'gk-1')[0]);
+  const sid = await p.evaluate(() => Object.keys(window.__mock.store).filter(k => k.startsWith('sessions/') && window.__mock.store[k].prog && window.__mock.store[k].prog.d === 'gk-1' && window.__mock.store[k].status !== 'done')[0]);
   const ses = await p.evaluate(id => window.__mock.store[id], sid);
   ok(ses && ses.slots.length === 7 && ses.slots.every(x => x.ws === 2), 'Einheit mit 7 Übungen, alle mit 2 Arbeitssätzen');
   const setLabels = await p.$$eval('#cards [id^="last-brustpresse-"]', els => els.map(e => e.id.replace('last-brustpresse-', '')));
